@@ -1,0 +1,74 @@
+# ==========================================================
+# Nginx Main Configuration Example for Node.js Load Balancing
+# ==========================================================
+
+# Number of worker processes. Usually set to number of CPU cores
+worker_processes 1;
+
+# Events block controls connection handling
+events {
+    # Maximum number of simultaneous connections per worker
+    worker_connections 1024;
+}
+
+# HTTP block for defining upstreams, servers, and proxying rules
+http {
+
+    # ==========================================================
+    # Upstream block: defines a Node.js cluster for load balancing
+    # ==========================================================
+    upstream nodejs_cluster {
+        # Load balancing method: least connections
+        least_conn;
+        # List of backend Node.js servers (replace ports with your setup)
+        server 127.0.0.1:3001;
+        server 127.0.0.1:3002;
+        server 127.0.0.1:3003;
+    }
+
+    # ==========================================================
+    # HTTPS Server Block
+    # ==========================================================
+    server {
+        # Listen on port 443 for SSL/TLS
+        listen 443 ssl;
+
+        # Server name (domain). Using localhost for example
+        server_name localhost;
+
+        # SSL certificate and key paths (replace with your paths)
+        ssl_certificate /path/to/ssl/cert.crt;
+        ssl_certificate_key /path/to/ssl/key.key;
+
+        # Location block: proxy all requests to Node.js cluster
+        location / {
+            # Pass requests to the upstream defined above
+            proxy_pass http://nodejs_cluster;
+
+            # Preserve the original Host header from the client
+            proxy_set_header Host $host;
+
+            # Forward the real client IP to the backend
+            proxy_set_header X-Real-IP $remote_addr;
+
+            # Optional: forward other useful headers
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+
+    # ==========================================================
+    # HTTP Server Block (Redirect to HTTPS)
+    # ==========================================================
+    server {
+        # Listen on port 8080 for HTTP
+        listen 8080;
+        server_name localhost;
+
+        # Redirect all HTTP requests to HTTPS
+        location / {
+            return 301 https://$host$request_uri;
+        }
+    }
+
+}

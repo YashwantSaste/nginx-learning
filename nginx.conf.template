@@ -1,0 +1,59 @@
+# ==========================================================
+# Nginx Example Configuration for Node.js Load Balancing
+# ==========================================================
+
+# Number of worker processes. Usually set to the number of CPU cores.
+worker_processes 1;
+
+# Events block controls connection handling.
+events {
+    # Maximum number of simultaneous connections per worker.
+    worker_connections 1024;
+}
+
+# HTTP block contains all server and upstream definitions.
+http {
+
+    # ==========================================================
+    # Upstream block: defines a Node.js cluster for load balancing
+    # ==========================================================
+    upstream nodejs_cluster {
+        # Load balancing method: least connections
+        # Requests are sent to the backend server with the fewest active connections.
+        least_conn;
+
+        # List of backend Node.js servers.
+        # Replace these ports with the ports your Node.js apps are listening on.
+        server 127.0.0.1:3001;
+        server 127.0.0.1:3002;
+        server 127.0.0.1:3003;
+    }
+
+    # ==========================================================
+    # HTTP Server Block
+    # ==========================================================
+    server {
+        # Listen on port 8080 for incoming HTTP requests
+        listen 8080;
+
+        # Server name (domain). Using localhost as example.
+        server_name localhost;
+
+        # Location block handles all requests to this server
+        location / {
+            # Pass incoming requests to the Node.js upstream defined above
+            proxy_pass http://nodejs_cluster;
+
+            # Preserve the original Host header from the client
+            proxy_set_header Host $host;
+
+            # Forward the real client IP to the backend server
+            proxy_set_header X-Real-IP $remote_addr;
+
+            # Optional: forward additional headers for better backend awareness
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+
+}
